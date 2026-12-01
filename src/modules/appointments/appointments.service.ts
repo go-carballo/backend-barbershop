@@ -14,6 +14,7 @@ import { Service } from '../services/entities/service.entity';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto';
 import { ListAppointmentsQueryDto } from './dto/list-appointments.query.dto';
+import { AppointmentStatus } from './enums/appointment-status.enum';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   EVENT_APPOINTMENT_CREATED,
@@ -36,7 +37,7 @@ export class AppointmentsService implements OnModuleInit {
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
-  async onModuleInit() {
+  onModuleInit() {
     this.logger.log('AppointmentsService initialized with event emitter');
   }
 
@@ -53,7 +54,7 @@ export class AppointmentsService implements OnModuleInit {
 
   async update(id: string, dto: UpdateAppointmentDto): Promise<Appointment> {
     const appointment = await this.findOne(id);
-    const oldStatus = appointment.status;
+    const oldStatus = appointment.status as AppointmentStatus;
 
     if (dto.customerId !== undefined) {
       await this.validateCustomer(dto.customerId);
@@ -356,17 +357,6 @@ export class AppointmentsService implements OnModuleInit {
     const endOfWeek = new Date(startOfWeek);
     endOfWeek.setDate(startOfWeek.getDate() + 7);
 
-    const qb = this.appointmentsRepository
-      .createQueryBuilder('appointment')
-      .leftJoinAndSelect('appointment.service', 'service')
-      .leftJoinAndSelect('appointment.customer', 'customer')
-      .leftJoinAndSelect('appointment.barber', 'barber');
-
-    // Filter by barberId if provided (barber sees only their own appointments)
-    if (barberId) {
-      qb.andWhere('appointment.barberId = :barberId', { barberId });
-    }
-
     // --- Today's appointments count ---
     const todayQb = this.appointmentsRepository.createQueryBuilder('t')
       .leftJoinAndSelect('t.service', 's')
@@ -391,53 +381,53 @@ export class AppointmentsService implements OnModuleInit {
     const upcomingAppointments = await upcomingQb.getCount();
 
     // --- Estimated revenue from completed appointments ---
-    const revenueQb = this.appointmentsRepository.createQueryBuilder('r')
-      .leftJoinAndSelect('r.service', 's')
-      .leftJoinAndSelect('r.customer', 'c')
-      .leftJoinAndSelect('r.barber', 'b')
+    const revenueQb = this.appointmentsRepository
+      .createQueryBuilder('r')
+      .leftJoin('r.service', 's')
+      .select('COALESCE(SUM(s.price), 0)', 'revenue')
       .where('r.status = :status', { status: 'completed' });
     if (barberId) {
       revenueQb.andWhere('r.barberId = :barberId', { barberId });
     }
-    const completed = await revenueQb.getMany();
-    const estimatedRevenue = completed.reduce<number>((sum, a) => {
-      return sum + (a.service?.price ?? 0);
-    }, 0);
+    const revenueRow = await revenueQb.getRawOne<{ revenue: string }>();
+    const estimatedRevenue = Number(revenueRow?.revenue ?? 0);
 
     // --- Status counts ---
-    const statusCountsQb = this.appointmentsRepository.createQueryBuilder('sc')
-      .leftJoinAndSelect('sc.service', 's')
-      .leftJoinAndSelect('sc.customer', 'c')
-      .leftJoinAndSelect('sc.barber', 'b')
-      .select(['sc.status', 'COUNT(sc.id)'])
+    const statusCountsQb = this.appointmentsRepository
+      .createQueryBuilder('sc')
+      .select('sc.status', 'status')
       .addSelect('COUNT(sc.id)', 'total')
       .groupBy('sc.status');
     if (barberId) {
       statusCountsQb.andWhere('sc.barberId = :barberId', { barberId });
     }
-    const statusRows = await statusCountsQb.getRawMany();
+    const statusRows = await statusCountsQb.getRawMany<{ status: string; total: string }>();
     const statusCounts = statusRows.map((row) => ({
-      status: row.sc_status,
-      total: parseInt(row.COUNT_sc_id, 10),
+      status: row.status,
+      total: Number(row.total),
     }));
 
     // --- Service breakdown with revenue ---
-    const serviceQb = this.appointmentsRepository.createQueryBuilder('sv')
-      .leftJoinAndSelect('sv.service', 's')
-      .leftJoinAndSelect('sv.customer', 'c')
-      .leftJoinAndSelect('sv.barber', 'b')
+    const serviceQb = this.appointmentsRepository
+      .createQueryBuilder('sv')
+      .leftJoin('sv.service', 's')
+      .select('s.name', 'serviceName')
       .addSelect('COUNT(sv.id)', 'total')
-      .addSelect('SUM(s.price)', 'revenue')
+      .addSelect('COALESCE(SUM(s.price), 0)', 'revenue')
       .groupBy('s.name')
       .orderBy('revenue', 'DESC');
     if (barberId) {
       serviceQb.andWhere('sv.barberId = :barberId', { barberId });
     }
-    const serviceRows = await serviceQb.getRawMany();
+    const serviceRows = await serviceQb.getRawMany<{
+      serviceName: string;
+      total: string;
+      revenue: string;
+    }>();
     const serviceBreakdown = serviceRows.map((row) => ({
-      serviceName: row.sv_name,
-      total: parseInt(row.total, 10),
-      revenue: parseFloat(row.revenue) || 0,
+      serviceName: row.serviceName,
+      total: Number(row.total),
+      revenue: Number(row.revenue),
     }));
 
     return {
