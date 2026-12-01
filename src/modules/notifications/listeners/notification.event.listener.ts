@@ -1,17 +1,16 @@
-import { OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { Logger } from '@nestjs/common';
 import { NotificationsService } from '../notifications.service';
 import { EmailService } from '../../email/email.service';
-import { Barber } from '../../barbers/entities/barber.entity';
-import { Customer } from '../../customers/entities/customer.entity';
 import { BarbersService } from '../../barbers/barbers.service';
 import { CustomersService } from '../../customers/customers.service';
 import type { AppointmentStatusChangedEvent, AppointmentCreatedEvent } from '../dto/notification-events.dto';
+import type { NotificationType } from '../entities/notification.entity';
 
 export const EVENT_APPOINTMENT_CREATED = 'appointment.created';
 export const EVENT_APPOINTMENT_STATUS_CHANGED = 'appointment.status_changed';
 
+@Injectable()
 export class NotificationEventListener implements OnModuleInit {
   private readonly logger = new Logger(NotificationEventListener.name);
 
@@ -22,7 +21,7 @@ export class NotificationEventListener implements OnModuleInit {
     private readonly customersService: CustomersService,
   ) {}
 
-  async onModuleInit() {
+  onModuleInit() {
     this.logger.log('Notification event listener registered');
   }
 
@@ -94,23 +93,29 @@ export class NotificationEventListener implements OnModuleInit {
   @OnEvent(EVENT_APPOINTMENT_STATUS_CHANGED)
   async handleAppointmentStatusChanged(payload: AppointmentStatusChangedEvent) {
     try {
-      const { appointmentId, customerId, barberId, appointmentDate, startTime, fromStatus, toStatus, serviceName } = payload;
+      const { appointmentId, customerId, appointmentDate, startTime, fromStatus, toStatus, serviceName } = payload;
 
       if (fromStatus === toStatus) return; // Skip if no actual status change
 
       let title: string;
       let body: string;
+      // The status switch below is the single source of truth for which statuses
+      // produce a notification, so the type is assigned alongside the copy.
+      let notificationType: NotificationType;
 
       switch (toStatus) {
         case 'confirmed':
+          notificationType = 'appointment_confirmed';
           title = 'Cita confirmada';
           body = `Tu cita de ${serviceName} el ${appointmentDate} a las ${startTime} fue confirmada.`;
           break;
         case 'cancelled':
+          notificationType = 'appointment_cancelled';
           title = 'Cita cancelada';
           body = `Tu cita de ${serviceName} el ${appointmentDate} a las ${startTime} fue cancelada.`;
           break;
         case 'completed':
+          notificationType = 'appointment_completed';
           title = 'Cita completada';
           body = `Tu cita de ${serviceName} el ${appointmentDate} a las ${startTime} fue completada.`;
           break;
@@ -122,7 +127,7 @@ export class NotificationEventListener implements OnModuleInit {
       const customer = await this.customersService.findOne(customerId);
       if (customer) {
         await this.notificationsService.createCustomerNotification({
-          type: `appointment_${toStatus}` as any,
+          type: notificationType,
           title,
           body,
           customerId,
