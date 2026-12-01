@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import { validateEnv } from '../config/env/validation';
 
-const env = validateEnv(process.env as Record<string, unknown>);
+const env = validateEnv(process.env);
 
 export default new DataSource({
     type: 'postgres',
