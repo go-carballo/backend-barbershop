@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createTransport, Transporter } from 'nodemailer';
-import { NotificationType } from '../notifications/entities/notification.entity';
 
 export interface EmailData {
   to: string;

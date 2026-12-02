@@ -2,15 +2,18 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { ConfigService } from '@nestjs/config';
+import { resolveListenPort } from './config/env/validation';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const config = app.get(ConfigService);
+
+  // Validated in src/config/env/validation.ts: CORS_ORIGINS is already a list of
+  // absolute origins and PORT is already a positive integer.
   app.enableCors({
-    origin: [
-      'http://localhost:5173',
-      'https://frontend-barbershop.onrender.com',
-    ],
-    credentials: true
+    origin: config.get<string[]>('CORS_ORIGINS'),
+    credentials: true,
   });
   app.useGlobalPipes(
     new ValidationPipe({
@@ -39,9 +42,11 @@ async function bootstrap() {
     }
   });
 
-  await app.listen(
-    Number(process.env.PORT ?? process.env.APP_PORT ?? 3000),
-    '0.0.0.0',
-  );
+  const port = resolveListenPort({
+    port: config.get('PORT'),
+    appPort: config.get('APP_PORT'),
+  });
+
+  await app.listen(port, '0.0.0.0');
 }
 void bootstrap();

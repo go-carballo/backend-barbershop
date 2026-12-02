@@ -12,7 +12,6 @@ import { validateEnv } from './config/env/validation';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { createTypeOrmOptions } from './config/database/typeorm.config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
-import { NotificationEventListener } from './modules/notifications/listeners/notification.event.listener';
 
 @Module({
   imports: [
@@ -40,6 +39,6 @@ import { NotificationEventListener } from './modules/notifications/listeners/not
     EmailModule,
   ],
   controllers: [],
-  providers: [NotificationEventListener],
+  providers: [],
 })
 export class AppModule {}

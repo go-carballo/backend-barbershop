@@ -1,4 +1,4 @@
-import { MigrationInterface, QueryRunner, Table, TableIndex, TableForeignKey, TableColumn } from 'typeorm';
+import { MigrationInterface, QueryRunner, TableIndex, TableForeignKey, TableColumn } from 'typeorm';
 
 export class AddTargetColumnsToNotifications1795297878596 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
