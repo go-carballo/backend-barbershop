@@ -16,6 +16,7 @@ describe('validateEnv', () => {
     expect(env.CORS_ORIGINS).toEqual([
       'http://localhost:5173',
       'http://localhost:5174',
+      'https://frontend-barbershop-bucd.onrender.com',
     ]);
     expect(env.PORT).toBeUndefined();
     expect(env.APP_PORT).toBe(3000);

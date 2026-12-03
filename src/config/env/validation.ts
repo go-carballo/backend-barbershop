@@ -1,6 +1,16 @@
 import { z } from 'zod';
 
-const DEFAULT_CORS_ORIGINS = 'http://localhost:5173,http://localhost:5174';
+/**
+ * Local origins plus the deployed frontend, so a fresh deploy answers its own
+ * browser without depending on a manual env panel entry. `CORS_ORIGINS`
+ * overrides this list completely, so any environment that needs a different
+ * allow-list (or one more domain) still configures it there instead.
+ */
+const DEFAULT_CORS_ORIGINS = [
+  'http://localhost:5173',
+  'http://localhost:5174',
+  'https://frontend-barbershop-bucd.onrender.com',
+].join(',');
 
 const isAbsoluteHttpUrl = (value: string): boolean => {
   try {
