@@ -1,4 +1,5 @@
 import {
+  Inject,
   Injectable,
   NotFoundException,
   ConflictException,
@@ -34,6 +35,7 @@ export class AppointmentsService implements OnModuleInit {
     private readonly barbersRepository: Repository<Barber>,
     @InjectRepository(Service)
     private readonly servicesRepository: Repository<Service>,
+    @Inject(EventEmitter2)
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
@@ -322,8 +324,12 @@ export class AppointmentsService implements OnModuleInit {
     const conflict = await queryBuilder.getOne();
 
     if (conflict) {
+      // Name the occupied window: the frontend shows this message as-is and the
+      // person at the desk needs to know which slot is taken, not just that one is.
+      const from = conflict.startTime.slice(0, 5);
+      const to = conflict.endTime.slice(0, 5);
       throw new ConflictException(
-        'Appointment overlaps with another appointment for this barber.',
+        `The barber already has an appointment from ${from} to ${to}.`,
       );
     }
   }
