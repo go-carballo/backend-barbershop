@@ -7,6 +7,7 @@ import { ServicesModule } from './modules/services/services.module';
 import { AppointmentsModule } from './modules/appointments/appointments.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { EmailModule } from './modules/email/email.module';
+import { HealthModule } from './health/health.module';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { validateEnv } from './config/env/validation';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -37,6 +38,8 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
     AppointmentsModule,
     NotificationsModule,
     EmailModule,
+    //Liveness probe: must stay reachable while the database is failing
+    HealthModule,
   ],
   controllers: [],
   providers: [],
